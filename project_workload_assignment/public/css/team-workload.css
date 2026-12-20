@@ -1,0 +1,63 @@
+.pwa-forecast {
+	container-type: inline-size;
+	color: var(--text-color);
+	overflow-wrap: anywhere;
+}
+
+.pwa-forecast-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--margin-xs);
+	margin-block: var(--margin-sm);
+	align-items: center;
+}
+
+.pwa-forecast-person .btn {
+	white-space: normal;
+	text-align: start;
+	padding: 0;
+	height: auto;
+}
+
+.pwa-forecast-weeks {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+	gap: 4px;
+}
+
+.pwa-forecast-week {
+	background: var(--subtle-fg);
+	border-radius: var(--border-radius-sm);
+	padding: 4px;
+	text-align: center;
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.pwa-forecast-week.pwa-light {
+	background: color-mix(in srgb, var(--blue-500) 8%, var(--card-bg));
+}
+
+.pwa-forecast-week.pwa-busy {
+	background: color-mix(in srgb, var(--blue-500) 16%, var(--card-bg));
+}
+
+.pwa-forecast-week.pwa-full {
+	background: color-mix(in srgb, var(--blue-500) 25%, var(--card-bg));
+}
+
+.pwa-forecast-week.pwa-overload {
+	background: color-mix(in srgb, var(--red-500) 13%, var(--card-bg));
+}
+
+@container (min-width: 41rem) {
+	.pwa-forecast-row {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+	}
+}
+
+@container (max-width: 30rem) {
+	.pwa-forecast .btn {
+		min-height: 44px;
+	}
+}

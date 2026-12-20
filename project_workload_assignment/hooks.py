@@ -51,6 +51,7 @@ fixtures = [
 
 # Expose site client_config workload defaults to Desk
 extend_bootinfo = ["project_workload_assignment.boot.extend_bootinfo"]
+dinext_dashboard_providers = ["project_workload_assignment.dashboard.provide"]
 
 # Includes in <head>
 # ------------------

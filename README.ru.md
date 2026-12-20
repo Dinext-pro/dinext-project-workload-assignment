@@ -38,6 +38,7 @@
 - Встраивает интерфейс назначения загрузки в формы `Task` и `Issue`.
 - Позволяет массово назначать исполнителей проекта и синхронизировать эти назначения с `ToDo`.
 - Предоставляет отдельный экран `Projects Workload Report` с фильтрами по участнику, проекту и группе пользователей.
+- Показывает прогноз загрузки по неделям в разделе **Моя команда** руководителям с доступом к отчёту.
 - Рассчитывает нагрузку с учётом календарей, доступных часов, отсутствий, рабочих часов по шаблонам и плановых трудозатрат по ролям.
 
 ## Основные сущности
@@ -113,11 +114,11 @@ Single DocType-оболочка для пользовательского экр
 
 ### 4. Отчёт по загрузке
 
-Экран отчёта строится клиентским скриптом `Projects Workload Report_V3` из `project_workload_assignment/fixtures/client_script.json`.
+Форма Desk загружает отчёт из `project_workload_assignment/public/js/workload-reports/report-form/`.
 
 Отчёт:
 
-- рендерится как пользовательская таблица на базе `StickyDataTable`;
+- выводит таблицу загрузки с помощью `DinextTable`;
 - поддерживает представления `daily`, `weekly`, `monthly`;
 - поддерживает диапазоны `quarter`, `half_year`, `year`;
 - позволяет фильтровать данные по пользователю, проекту и группе пользователей;
@@ -125,7 +126,7 @@ Single DocType-оболочка для пользовательского экр
 - показывает человеко-часы, процент загрузки и визуальное состояние ячейки;
 - по двойному клику умеет открывать загрузку проекта или заявку на отсутствие.
 
-Серверная агрегация выполняется API `get_projects_workload_data` из `project_workload_assignment/fixtures/server_script.json`.
+Форма вызывает методы `pwr_run_team_workload_grid_canonical` и `pwr_run_team_workload_charts` из `project_workload_assignment/api.py`.
 
 Расчёт учитывает:
 
@@ -135,6 +136,14 @@ Single DocType-оболочка для пользовательского экр
 - рабочие часы пользователя и переопределения по датам;
 - плановые трудозатраты из `Project Work Efforts` / `Project Work Efforts Amount`;
 - состав проектной команды и роли участников.
+
+### 5. Прогноз загрузки команды
+
+В разделе **Моя команда** сравните часы назначений с доступным рабочим временем на четыре недели с понедельника текущей недели. Первыми идут сотрудники с наибольшей перегрузкой за неделю. Нажмите **Свободные часы**, чтобы увидеть разницу. Отрицательное число показывает, на сколько часов назначения превышают доступное время. Нажмите на имя сотрудника, чтобы открыть `Projects Workload Report` с фильтром по нему.
+
+Виджет учитывает доступные назначения действующих прямых и косвенных подчинённых. Руководителю нужны права на форму отчёта и соответствующие записи `Employee`, `Worker`, `Project Workload Assignment`, `Task` и `Project`. Расчёт учитывает календари, отсутствия и рабочие часы по отдельным датам так же, как отчёт. В прогноз утилизации входят только дни с действующим планом сотрудника и проекты, включённые в утилизацию. Если плана нет, виджет сообщает об отсутствии данных. Факт по согласованным табелям показывают виджеты табелей.
+
+В редакторе Dinext Dashboard для каждого экземпляра можно выбрать от 1 до 13 недель и от 1 до 50 сотрудников на странице. Задайте начальный вид, включите фильтр по перегрузке, настройте отображение прогноза утилизации и переход в отчёт. В версиях `dinext_common` с поддержкой этих виджетов приложение добавляет `team-workload` в начальную раскладку. Общие и личные настройки сохраняются.
 
 ## Архитектура
 
@@ -148,8 +157,10 @@ flowchart LR
   PwaApi --> PwaDoc[Project Workload Assignment]
   TaskIssue --> DateSync[Server Script After Save]
   DateSync --> PwaDoc
-  ReportForm[Projects Workload Report] --> ReportClient[Client Script отчёта]
-  ReportClient --> ReportApi[get_projects_workload_data]
+  ReportForm[Projects Workload Report] --> ReportClient[Форма отчёта]
+  ReportClient --> ReportApi[Расчёт загрузки]
+  Dashboard[Моя команда] --> Forecast[Доступные назначения]
+  Forecast --> ReportApi
   ReportApi --> PwaDoc
   ReportApi --> ExternalData[Календари, отсутствия, Project Work Efforts]
 ```
@@ -193,7 +204,7 @@ flowchart LR
 
 Также код ожидает наличие внешних зависимостей на стороне основного ERP-окружения:
 
-- фронтенд-ресурс `/assets/dinext_common/js/sticky-datatable.js`;
+- ресурс `dinext-table.bundle.js` из `dinext_common`;
 - серверный метод `calculate_timesheet_limits`;
 - utility-метод `dinord_erpnext_customization.dinord_erpnext_customization.utils.user.get_users_with_role`.
 
@@ -246,7 +257,7 @@ bench start
 5. `project_workload_assignment/fixtures/client_script.json`
 6. `project_workload_assignment/project_workload_assignment/doctype/*/*.json`
 
-Python-контроллеры и тесты сейчас в основном каркасные, поэтому основное поведение находится именно в перечисленных выше файлах.
+Хук `dinext_dashboard_providers` указывает на `project_workload_assignment/dashboard.py`. При открытии виджета Dashboard загружает его скрипт и стили.
 
 ## Разработка
 
@@ -276,19 +287,23 @@ pre-commit run --all-files
 
 ### Тесты
 
-В репозитории присутствуют Frappe test stubs для обоих DocType. Базовая команда запуска:
+Запустите серверные тесты из каталога bench.
 
 ```bash
 bench --site <site_name> run-tests --app project_workload_assignment
 ```
 
-На текущий момент тестовые классы существуют, но содержат только каркас без фактических сценариев.
+На локальном сервере разработки с установленными виджетами кабинетов проверьте прогноз команды. Тест создаст временный проект и учётную запись руководителя.
+
+```bash
+bench --site localhost run-ui-tests project_workload_assignment --headless --config-file cypress.bench.config.js --spec cypress/integration/team_workload.js
+```
 
 ## Конфигурация и ограничения
 
 - Отдельные переменные окружения в репозитории не обнаружены.
 - Значимая часть логики хранится в fixtures, поэтому изменения через UI Frappe без последующего экспорта могут не попасть в git.
-- `Projects Workload Report` зависит от клиентского рендера и внешнего компонента `StickyDataTable`.
+- `Projects Workload Report` отображает данные в браузере с помощью компонента `DinextTable`.
 - Лицензия приложения — GNU GPL v3, полный текст в `license.txt`.
 - В `patches.txt` секции `pre_model_sync` и `post_model_sync` пока пустые.
 
@@ -303,6 +318,7 @@ project_workload_assignment/
 ├── license.txt
 └── project_workload_assignment/
     ├── __init__.py
+    ├── dashboard.py
     ├── hooks.py
     ├── modules.txt
     ├── patches.txt
@@ -311,9 +327,11 @@ project_workload_assignment/
     │   └── server_script.json
     ├── public/
     │   ├── css/
-    │   │   └── assignment_styles.css
+    │   │   ├── assignment_styles.css
+    │   │   └── team-workload.css
     │   └── js/
     │       ├── assignment/
+    │       ├── dinext-team-workload.bundle.js
     │       ├── work_efforts/
     │       └── workload-reports/
     └── project_workload_assignment/
@@ -348,7 +366,7 @@ project_workload_assignment/
 - Нужно изменить серверную обработку сохранения, расчёта или синхронизации:
   - `project_workload_assignment/fixtures/server_script.json`
 - Нужно изменить интерфейс отчёта:
-  - `project_workload_assignment/fixtures/client_script.json`
+  - `project_workload_assignment/public/js/workload-reports/`
 - Нужно изменить поля, права или структуру документов:
   - `project_workload_assignment/project_workload_assignment/doctype/.../*.json`
 
