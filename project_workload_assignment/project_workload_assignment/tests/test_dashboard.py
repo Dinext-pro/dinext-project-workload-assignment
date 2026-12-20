@@ -5,7 +5,6 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import frappe
-from dinext_common.portal.cabinets import data, registry, widgets
 
 from project_workload_assignment import dashboard
 from project_workload_assignment.project_workload_assignment.project_workload.core import context_loaders
@@ -22,7 +21,20 @@ from project_workload_assignment.project_workload_assignment.project_workload.te
 
 
 class TestTeamWorkload(TestCase):
+	def setUp(self):
+		self.data = Mock()
+		self.data.item_limit.side_effect = lambda options, default: options.get("items", default)
+		self.widgets = Mock()
+		self.enterContext(patch.object(dashboard, "_services", return_value=(self.data, self.widgets)))
+
 	def test_provider_preserves_overrides_and_waits_for_the_shared_renderer(self):
+		try:
+			from dinext_common.portal.cabinets import registry
+		except ModuleNotFoundError as error:
+			if error.name not in {"dinext_common.portal", "dinext_common.portal.cabinets"}:
+				raise
+			self.assertEqual(dashboard.provide(), {})
+			return
 		from dinext_common.dinext_dashboard.registry import Registry
 
 		with patch.object(registry, "INSIGHTS_VERSION", 0, create=True):
@@ -44,16 +56,14 @@ class TestTeamWorkload(TestCase):
 
 	def test_report_denied_or_team_missing_stops_before_loading_assignments(self):
 		with (
-			patch(
-				"dinext_common.dinext_dashboard.providers.access.HubAccess.card_route", return_value=None
-			) as route,
+			patch.object(dashboard, "_card_route", return_value=None) as route,
 			patch.object(frappe, "db", Mock()),
 			patch.object(
 				frappe, "has_permission", side_effect=lambda doctype, _pt: doctype != "Task"
 			) as allowed,
-			patch.object(widgets, "actor", return_value=frappe._dict(name="lead")),
-			patch.object(widgets, "team", return_value={}) as team,
-			patch.object(data, "read") as read,
+			patch.object(self.widgets, "actor", return_value=frappe._dict(name="lead")),
+			patch.object(self.widgets, "team", return_value={}) as team,
+			patch.object(self.data, "read") as read,
 		):
 			self.assertIsNone(dashboard.load("My Team", {"user": "outsider"}))
 			route.assert_called_once_with("DocType", "Projects Workload Report")
@@ -85,7 +95,7 @@ class TestTeamWorkload(TestCase):
 			"Project": [frappe._dict(name="open")],
 		}
 		with (
-			patch.object(data, "read", side_effect=lambda doctype, *args: records[doctype]) as read,
+			patch.object(self.data, "read", side_effect=lambda doctype, *args: records[doctype]) as read,
 			patch.object(frappe, "get_installed_apps", return_value=[]),
 			patch.object(frappe, "has_permission", side_effect=lambda _dt, _pt, doc: doc != "denied"),
 		):
@@ -98,11 +108,11 @@ class TestTeamWorkload(TestCase):
 		members = {"private": frappe._dict(user_id="hidden"), "unlinked": frappe._dict(user_id=None)}
 		with (
 			patch.object(dashboard, "_can_read", return_value=True),
-			patch.object(widgets, "actor", return_value=frappe._dict(name="lead")),
-			patch.object(widgets, "team", return_value=members),
+			patch.object(self.widgets, "actor", return_value=frappe._dict(name="lead")),
+			patch.object(self.widgets, "team", return_value=members),
 			patch.object(dashboard, "_readable_names", return_value={"unlinked"}),
 			patch.object(dashboard, "_assignments") as fetch,
-			patch.object(data, "employee_photos", create=True) as photos,
+			patch.object(self.data, "employee_photos", create=True) as photos,
 		):
 			self.assertIsNone(dashboard.load("My Team", {"users": ["hidden"]}))
 			fetch.assert_not_called()
@@ -141,13 +151,13 @@ class TestTeamWorkload(TestCase):
 		]
 		with (
 			patch.object(dashboard, "_can_read", return_value=True),
-			patch.object(widgets, "actor", return_value=frappe._dict(name="lead")),
-			patch.object(widgets, "team", return_value=people),
+			patch.object(self.widgets, "actor", return_value=frappe._dict(name="lead")),
+			patch.object(self.widgets, "team", return_value=people),
 			patch.object(frappe, "get_installed_apps", return_value=[]),
 			patch.object(frappe, "has_permission", return_value=True),
 			patch.object(frappe.utils, "nowdate", return_value="2026-12-14"),
 			patch.object(dashboard, "_assignments", return_value=assignments) as fetch,
-			patch.object(data, "employee_photos", return_value={"Bo": "/files/bo.jpg"}, create=True),
+			patch.object(self.data, "employee_photos", return_value={"Bo": "/files/bo.jpg"}, create=True),
 			patch.object(
 				chart_aggregates, "_build_workload_context", return_value=(context, context.users_data)
 			),

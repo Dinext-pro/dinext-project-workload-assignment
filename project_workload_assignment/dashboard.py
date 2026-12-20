@@ -74,11 +74,21 @@ def provide():
 	}
 
 
-def _can_read():
+def _card_route(doctype, target):
 	from dinext_common.dinext_dashboard.providers.access import HubAccess
 
+	return HubAccess().card_route(doctype, target)
+
+
+def _services():
+	from dinext_common.portal.cabinets import data, widgets
+
+	return data, widgets
+
+
+def _can_read():
 	# This report is a Single DocType with a Desk form.
-	return HubAccess().card_route("DocType", REPORT) and all(
+	return _card_route("DocType", REPORT) and all(
 		frappe.db.exists("DocType", doctype) and frappe.has_permission(doctype, "read")
 		for doctype in ("Employee", "Worker", ASSIGNMENT, "Task", "Project")
 	)
@@ -100,8 +110,7 @@ def _readable_names(doctype, names):
 
 
 def _rows(doctype, fields, filters):
-	from dinext_common.portal.cabinets import data
-
+	data, _widgets = _services()
 	rows = data.read(doctype, ["name", *fields], filters)
 	allowed = _readable_names(doctype, [row.name for row in rows])
 	return [row for row in rows if row.name in allowed]
@@ -183,10 +192,9 @@ def _forecasts(assignments, weeks, show_utilization):
 
 
 def load(workspace, options):
-	from dinext_common.portal.cabinets import data, widgets
-
 	if not _can_read():
 		return None
+	data, widgets = _services()
 	members = widgets.team(widgets.actor())
 	visible = _readable_names("Employee", list(members))
 	people = {row.user_id: row for name, row in members.items() if name in visible and row.user_id}
