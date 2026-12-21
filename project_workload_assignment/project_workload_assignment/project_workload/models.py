@@ -88,6 +88,7 @@ class TeamWorkloadFormInput(TypedDict, total=False):
 	"""Входные параметры отчёта загрузки команды."""
 
 	user: str | None
+	participants: list[str] | str | None
 	project: str | None
 	project_portfolio: str | None
 	user_group: str | None
@@ -134,6 +135,7 @@ class TeamChartFormInput(TypedDict, total=False):
 	"""Входные параметры сводного графика PWR."""
 
 	user: str | None
+	participants: list[str] | str | None
 	project: str | None
 	project_portfolio: str | None
 	user_group: str | None

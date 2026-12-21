@@ -1,4 +1,4 @@
-import { openTeamReportForUser } from "./workload-reports/common/table/navigation";
+import { openTeamReportForParticipants, openTeamReportForUser } from "./workload-reports/common/table/navigation";
 
 const { register, el, button, avatar } = window.dinext_common.dashboard.insights;
 
@@ -50,6 +50,11 @@ function renderPerson(parent, row) {
 
 register("team_workload", (parent, data, change) => {
 	const container = el(parent, "div", "", "pwa-forecast");
+	if (data.report_participants?.length) {
+		button(container, __("Team workload report"), () => {
+			openTeamReportForParticipants(data.report_participants);
+		});
+	}
 	if (!data.rows.length) {
 		el(
 			container,

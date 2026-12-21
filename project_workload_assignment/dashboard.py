@@ -226,6 +226,7 @@ def load(workspace, options):
 		"total": len(ranked),
 		"limit": limit,
 		"page": page,
+		"report_participants": sorted(people) if open_report else [],
 		"rows": [
 			{
 				"label": person.employee_name or person.name,

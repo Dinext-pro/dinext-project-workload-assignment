@@ -1,11 +1,13 @@
 # Copyright (c) 2026, Dinext
 """Local CLI fixtures for the My Team workload card. No runtime HTTP endpoints."""
 
+import json
 import re
 from datetime import timedelta
 
 import frappe
 from dinext_common.tests import portal_cabinet_ui
+from dinext_common.dinext_dashboard import layouts
 from frappe.utils import getdate
 
 from project_workload_assignment.dashboard import ASSIGNMENT, REPORT
@@ -33,6 +35,11 @@ def _add_workload(fixture):
 	prefix = f"Forecast {key} "
 	lead = fixture["lead"]
 	company = frappe.db.get_value("Employee", {"user_id": lead}, "company")
+	member = frappe.db.get_value("Employee", {"user_id": fixture["employee"]}, "name")
+	peer = f"cabinet-{key}-peer@example.invalid"
+	frappe.db.set_value("Employee", {"user_id": peer}, "reports_to", member)
+	fixture["participants"] = sorted([fixture["employee"], peer])
+	layouts.write("My Team", lead, {"team-workload": {"options": json.dumps({"items": 1})}})
 
 	def add(doctype, suffix, **fields):
 		# Keep the dashboard test independent of project creation, scheduling and notification hooks.
@@ -74,7 +81,7 @@ def _add_workload(fixture):
 	task = add("Task", "Task", subject=prefix + "Task", project=project, status="Open")
 	role = add("Project Role", "Role", role_name=prefix + "Role")
 	template = add("Timesheet Template", "Template", ttsubject=prefix + "Template", hours_on_date=6)
-	for suffix, user in (("member", fixture["employee"]), ("peer", f"cabinet-{key}-peer@example.invalid")):
+	for suffix, user, allocation in (("member", fixture["employee"], 48), ("peer", peer, 6), ("lead", lead, 9)):
 		worker = add(
 			"Worker",
 			f"Worker {suffix}",
@@ -103,7 +110,7 @@ def _add_workload(fixture):
 			date_from=monday,
 			date_to=monday + timedelta(days=6),
 			workload=WORKLOAD_FIXED_HOURS,
-			wl_value=48,
+			wl_value=allocation,
 		)
 	frappe.clear_cache(user=lead)
 

@@ -91,6 +91,7 @@ def options_from_pwr_scope(
 	project_portfolio: str | None = None,
 	user_group: str | None = None,
 	worker_wtype_filter: str | None = None,
+	restrict_users: list[str] | None = None,
 ) -> list[dict[str, str]]:
 	"""Distinct PWA.role в scope общего отчёта (пользователи/проекты окна)."""
 	from project_workload_assignment.project_workload_assignment.project_workload.core.assignments import (
@@ -106,6 +107,7 @@ def options_from_pwr_scope(
 		project_portfolio=project_portfolio or None,
 		user_group_parent=user_group or None,
 		use_sql_user_group_join=use_sql_ug,
+		restrict_users=restrict_users,
 		worker_wtype_filter=worker_wtype_filter,
 	)
 	rows = (

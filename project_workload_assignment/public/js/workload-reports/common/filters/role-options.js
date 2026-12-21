@@ -13,6 +13,7 @@ export function fetchProjectRoleOptions(args = {}, txt = "") {
 			args: {
 				project: args.project || "",
 				user: args.user || "",
+				participants: args.participants || [],
 				project_portfolio: args.project_portfolio || "",
 				user_group: args.user_group || "",
 				view_type: args.view_type || getDefaultViewType("weekly"),
