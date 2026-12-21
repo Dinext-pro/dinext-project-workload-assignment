@@ -236,3 +236,6 @@
 "Next page","Следующая страница",""
 "Corporate Portal","Корпоративный портал",""
 "No utilization data","Нет данных по утилизации",""
+Team workload report,Отчёт по загрузке команды
+Unable to open the report with the selected participants,Не удалось открыть отчёт с выбранными участниками
+Invalid workload report participants,Некорректный список участников отчёта

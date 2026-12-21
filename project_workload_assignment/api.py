@@ -123,6 +123,9 @@ def pwr_get_project_role_options(**kwargs) -> list[dict[str, str]]:
 	from project_workload_assignment.project_workload_assignment.project_workload.core.worker_wtype_helpers import (
 		normalize_worker_wtype_filter,
 	)
+	from project_workload_assignment.project_workload_assignment.project_workload.core.context_loaders import (
+		report_participants,
+	)
 	from project_workload_assignment.project_workload_assignment.project_workload.core.periods import (
 		generate_periods_for_pwr_report,
 	)
@@ -156,6 +159,7 @@ def pwr_get_project_role_options(**kwargs) -> list[dict[str, str]]:
 		project_portfolio=(fd.get("project_portfolio") or "").strip() or None,
 		user_group=(fd.get("user_group") or "").strip() or None,
 		worker_wtype_filter=normalize_worker_wtype_filter(fd.get("worker_wtype")),
+		restrict_users=report_participants(fd.get("participants")),
 	)
 
 

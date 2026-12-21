@@ -27,6 +27,7 @@ const _roleFilters = (args) =>
 
 const _projectsArgs = (args = {}) => ({
 	user: args.user || "",
+	participants: args.participants || [],
 	project: args.project || "",
 	project_portfolio: args.project_portfolio || "",
 	user_group: args.user_group || "",
@@ -56,6 +57,7 @@ const _projectArgs = (args = {}) => ({
 
 const _teamChartsArgs = (args = {}) => ({
 	user: args.user || "",
+	participants: args.participants || [],
 	project: args.project || "",
 	project_portfolio: args.project_portfolio || "",
 	user_group: args.user_group || "",

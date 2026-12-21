@@ -18,12 +18,14 @@ describe("My Team workload forecast", () => {
 		if (fixture) cy.task("teamForecastCleanup", fixture.key);
 	});
 
-	it("shows only the manager's team, flags overload and opens the selected worker in the report", () => {
+	it("opens the full team from a paged forecast and supports selecting one participant", () => {
 		cy.login(fixture.lead, fixture.password);
 		cy.openDesk("/app/my-team");
 		cy.call(api + "get_dashboard", { workspace: "My Team" }).then(({ body }) => {
 			const widget = body.message.widgets.find((row) => row.id === "team-workload");
 			expect(widget.data.rows.map((row) => row.user)).to.deep.equal([fixture.employee]);
+			expect(widget.data.report_participants).to.deep.equal(fixture.participants);
+			expect(widget.data.total).to.equal(2);
 			expect(widget.data.rows[0].weeks[0]).to.deep.equal({
 				hours: 48,
 				capacity: 42,
@@ -52,8 +54,24 @@ describe("My Team workload forecast", () => {
 				expect($view[0].scrollWidth).to.be.at.most($view[0].clientWidth);
 			});
 		cy.viewport(Cypress.config("viewportWidth"), Cypress.config("viewportHeight"));
-		cy.get(card).contains("button", "Елена Морозова").click();
+		cy.intercept("**/api/method/project_workload_assignment.api.pwr_run_team_workload_grid_canonical").as("workload");
+		cy.get(card).contains("button", "Отчёт по загрузке команды").click();
 		cy.window().its("cur_frm.doctype").should("eq", "Projects Workload Report");
+		cy.wait("@workload").then(({ request, response }) => {
+			const sent = typeof request.body === "string"
+				? new URLSearchParams(request.body).get("participants")
+				: request.body.participants;
+			expect(typeof sent === "string" ? JSON.parse(sent) : sent).to.deep.equal(fixture.participants);
+			expect(response.body.message.meta.total_users).to.equal(2);
+		});
+		cy.window().should((win) => {
+			expect(win.cur_frm._wrForm.getArgs().participants).to.deep.equal(fixture.participants);
+		});
+		cy.openDesk("/app/my-team");
+		cy.get(card).contains("button", "Елена Морозова").click();
 		cy.window().its("cur_frm.doc.user").should("eq", fixture.employee);
+		cy.window().should((win) => {
+			expect(win.cur_frm._wrForm.getArgs().participants).to.deep.equal([fixture.employee]);
+		});
 	});
 });

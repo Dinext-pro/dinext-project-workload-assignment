@@ -121,6 +121,11 @@ def _fetch_team_assignments(fd: TeamChartFormDict, *, for_actual: bool = False) 
 	window_end = getdate(display_end)
 
 	use_sql_ug = bool(user_group)
+	from project_workload_assignment.project_workload_assignment.project_workload.core.context_loaders import (
+		filter_assignments_by_permitted_workers,
+		report_participants,
+	)
+
 	assignments = fetch_pwr_report_assignments(
 		window_start,
 		window_end,
@@ -129,7 +134,7 @@ def _fetch_team_assignments(fd: TeamChartFormDict, *, for_actual: bool = False) 
 		project_portfolio=project_portfolio,
 		user_group_parent=user_group,
 		use_sql_user_group_join=use_sql_ug,
-		restrict_users=None,
+		restrict_users=report_participants(fd.get("participants")),
 		worker_wtype_filter=worker_wtype_filter,
 		project_role_filters=project_role_filters,
 	) or []
@@ -144,10 +149,6 @@ def _fetch_team_assignments(fd: TeamChartFormDict, *, for_actual: bool = False) 
 			).run(as_dict=True)
 		}
 		assignments = [a for a in assignments if a.get("user") in group_users]
-
-	from project_workload_assignment.project_workload_assignment.project_workload.core.context_loaders import (
-		filter_assignments_by_permitted_workers,
-	)
 
 	return filter_assignments_by_permitted_workers(assignments)
 

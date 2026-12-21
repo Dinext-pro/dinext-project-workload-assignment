@@ -40,8 +40,24 @@ def get_permitted_worker_users(candidate_users: list[str]) -> set[str]:
 			"Worker",
 			filters={"wuser": ["in", candidate_users]},
 			pluck="wuser",
+			limit_page_length=0,
 		)
 	)
+
+
+def report_participants(value: str | list[str] | None) -> list[str] | None:
+	"""Resolve a selection before paging. None means the participant filter is clear."""
+	if value is None or value == "":
+		return None
+	try:
+		if isinstance(value, str):
+			value = frappe.parse_json(value)
+	except (TypeError, ValueError):
+		frappe.throw(frappe._("Invalid workload report participants"))
+	if not isinstance(value, list) or any(not isinstance(user, str) for user in value):
+		frappe.throw(frappe._("Invalid workload report participants"))
+	requested = sorted({user.strip() for user in value if user.strip()})
+	return sorted(get_permitted_worker_users(requested)) if requested else None
 
 
 def filter_assignments_by_permitted_workers(assignments: list[dict]) -> list[dict]:

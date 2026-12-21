@@ -83,6 +83,7 @@ def build_pwr_assignment_base_query(
 	task: str | None = None,
 	user_group_parent: str | None = None,
 	use_sql_user_group_join: bool = False,
+	restrict_users: list[str] | None = None,
 	worker_wtype_filter: str | None = None,
 	project_role_filters: list[str] | None = None,
 ) -> tuple[Any, Any, Any]:
@@ -115,6 +116,8 @@ def build_pwr_assignment_base_query(
 
 	if user:
 		q = q.where(PWA.user == user)
+	if restrict_users is not None:
+		q = q.where(PWA.user.isin(restrict_users) if restrict_users else PWA.user.isnull())
 	if project:
 		q = q.where(Task.project == project)
 	if task:
@@ -155,6 +158,7 @@ def fetch_pwr_report_assignments(
 		project_portfolio=project_portfolio,
 		user_group_parent=user_group_parent,
 		use_sql_user_group_join=use_sql_user_group_join,
+		restrict_users=restrict_users,
 		worker_wtype_filter=worker_wtype_filter,
 		project_role_filters=project_role_filters,
 	)
@@ -171,9 +175,6 @@ def fetch_pwr_report_assignments(
 		PWA.acc_separately,
 		Task.project.as_("project_name"),
 	)
-
-	if restrict_users:
-		q = q.where(PWA.user.isin(list(restrict_users)))
 
 	return q.run(as_dict=True)
 
@@ -221,6 +222,7 @@ def count_pwr_report_distinct_users(
 	project_portfolio: str | None = None,
 	user_group_parent: str | None = None,
 	use_sql_user_group_join: bool = False,
+	restrict_users: list[str] | None = None,
 	worker_wtype_filter: str | None = None,
 	project_role_filters: list[str] | None = None,
 ) -> int:
@@ -232,6 +234,7 @@ def count_pwr_report_distinct_users(
 		project_portfolio=project_portfolio,
 		user_group_parent=user_group_parent,
 		use_sql_user_group_join=use_sql_user_group_join,
+		restrict_users=restrict_users,
 		worker_wtype_filter=worker_wtype_filter,
 		project_role_filters=project_role_filters,
 	)
@@ -252,6 +255,7 @@ def fetch_pwr_report_user_page(
 	project_portfolio: str | None = None,
 	user_group_parent: str | None = None,
 	use_sql_user_group_join: bool = False,
+	restrict_users: list[str] | None = None,
 	worker_wtype_filter: str | None = None,
 	project_role_filters: list[str] | None = None,
 ) -> list[str]:
@@ -263,6 +267,7 @@ def fetch_pwr_report_user_page(
 		project_portfolio=project_portfolio,
 		user_group_parent=user_group_parent,
 		use_sql_user_group_join=use_sql_user_group_join,
+		restrict_users=restrict_users,
 		worker_wtype_filter=worker_wtype_filter,
 		project_role_filters=project_role_filters,
 	)
@@ -293,6 +298,7 @@ def fetch_pwr_user_totals_bundle(
 	project_portfolio: str | None = None,
 	user_group_parent: str | None = None,
 	use_sql_user_group_join: bool = False,
+	restrict_users: list[str] | None = None,
 	worker_wtype_filter: str | None = None,
 	project_role_filters: list[str] | None = None,
 ) -> UserTotalsBundle:
@@ -307,6 +313,7 @@ def fetch_pwr_user_totals_bundle(
 		project_portfolio=project_portfolio,
 		user_group_parent=user_group_parent,
 		use_sql_user_group_join=use_sql_user_group_join,
+		restrict_users=restrict_users,
 		worker_wtype_filter=worker_wtype_filter,
 		project_role_filters=project_role_filters,
 	)
@@ -320,6 +327,7 @@ def fetch_pwr_user_totals_bundle(
 		project_portfolio=project_portfolio,
 		user_group_parent=user_group_parent,
 		use_sql_user_group_join=use_sql_user_group_join,
+		restrict_users=restrict_users,
 		worker_wtype_filter=worker_wtype_filter,
 		project_role_filters=project_role_filters,
 	)
