@@ -1,6 +1,6 @@
 /**
  * Projects Workload Report Form filters:
- * reuse DocType Link fields (user / project / portfolio / user_group),
+ * reuse DocType Link fields for project, portfolio and group,
  * add toolbar extras (worker, fact, period, view) in the same row.
  */
 
@@ -16,10 +16,9 @@ import { mountRow, addSelect, addButton, addMultiSelectList } from "./controls.j
 import { fetchProjectRoleOptions } from "./role-options.js";
 import { createFilterSession } from "./session.js";
 
-const FORM_LINK_FIELDS = ["user", "project", "project_portfolio", "user_group"];
+const FORM_LINK_FIELDS = ["project", "project_portfolio", "user_group"];
 
 const FORM_LINK_PLACEHOLDERS = {
-	user: "Participant",
 	project: "Project",
 	project_portfolio: "Portfolio",
 	user_group: "Group",
@@ -173,13 +172,29 @@ export function mountProjectsFiltersFromForm(frm, el, onChange) {
 	});
 	session.getArgs = () => ({
 		...args,
-		user: frm.doc?.user || "",
+		participants: frm._wrParticipants ?? (frm.doc?.user ? [frm.doc.user] : []),
 		project: frm.doc?.project || "",
 		project_portfolio: frm.doc?.project_portfolio || "",
 		user_group: frm.doc?.user_group || "",
 	});
 
 	const { flow, buttons } = mountRow(el);
+
+	const participantSelect = addMultiSelectList(flow, {
+		fieldname: "participants",
+		placeholder: __("Participant"),
+		value: session.getArgs().participants,
+		getData: (txt) => frappe.db.get_link_options("User", txt, { enabled: 1 }),
+		onChange: (values) => {
+			frm._wrParticipants = values;
+			session.reload();
+		},
+	});
+	session.setParticipants = (values) => {
+		frm._wrParticipants = values;
+		participantSelect._selected_values = [];
+		participantSelect.set_value(values);
+	};
 
 	for (const fieldname of FORM_LINK_FIELDS) {
 		_relocateFormField(frm, fieldname, flow);
@@ -202,7 +217,7 @@ export function mountProjectsFiltersFromForm(frm, el, onChange) {
 		getData: (txt) =>
 			fetchProjectRoleOptions(
 				{
-					user: frm.doc?.user || args.user || "",
+					participants: session.getArgs().participants,
 					project: frm.doc?.project || args.project || "",
 					project_portfolio: frm.doc?.project_portfolio || args.project_portfolio || "",
 					user_group: frm.doc?.user_group || args.user_group || "",
@@ -234,6 +249,7 @@ export function mountProjectsFiltersFromForm(frm, el, onChange) {
 		text: "✕",
 		className: "wr-filters-clear-btn",
 		onClick: () => {
+			session.setParticipants([]);
 			args.worker_wtype = "";
 			workerSelect.set_value("");
 			args.project_role_filters = [];

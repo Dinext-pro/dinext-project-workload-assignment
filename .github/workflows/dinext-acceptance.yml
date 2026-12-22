@@ -48,7 +48,7 @@ jobs:
           done
           npx cypress run \
             --config-file cypress.config.js \
-            --spec cypress/e2e/workload_base_selector.cy.js \
+            --spec cypress/e2e/workload_base_selector.cy.js,cypress/e2e/workload_participants.cy.js \
             --browser electron \
             --reporter junit \
             --reporter-options "mochaFile=cypress/results/junit.xml,toConsole=true"

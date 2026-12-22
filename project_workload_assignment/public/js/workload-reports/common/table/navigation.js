@@ -5,6 +5,7 @@ export const OPEN_WORKLOAD_TAB_KEY = "pwr_open_workload_tab";
 export const NAV_POINTER_CLASS = "wr-nav-pointer";
 const FILTER_USER_KEY = "workload_report_filter_user";
 const FILTER_FLAG_KEY = "workload_report_should_filter";
+const FILTER_PARTICIPANTS_KEY = "workload_report_filter_participants";
 
 export function isNavigableProject(row) {
 	return !!(row?.kind === "project" && row.project);
@@ -19,14 +20,35 @@ export function isNavigableUser(row) {
 }
 
 export function openTeamReportForUser(userEmail) {
-	if (!userEmail) return;
+	if (userEmail) openTeamReportForParticipants([userEmail]);
+}
+
+export function openTeamReportForParticipants(users) {
+	const participants = [...new Set(users.filter(Boolean))];
+	if (!participants.length) return;
 	try {
-		sessionStorage.setItem(FILTER_USER_KEY, userEmail);
-		sessionStorage.setItem(FILTER_FLAG_KEY, "true");
+		sessionStorage.setItem(FILTER_PARTICIPANTS_KEY, JSON.stringify(participants));
 	} catch (_e) {
-		/* ignore */
+		frappe.msgprint(__("Unable to open the report with the selected participants"));
+		return;
 	}
 	frappe.set_route("Form", "Projects Workload Report", "Projects Workload Report");
+}
+
+export function consumeWorkloadReportParticipants() {
+	try {
+		const saved = sessionStorage.getItem(FILTER_PARTICIPANTS_KEY);
+		const previous = sessionStorage.getItem(FILTER_FLAG_KEY) === "true"
+			? sessionStorage.getItem(FILTER_USER_KEY)
+			: null;
+		sessionStorage.removeItem(FILTER_PARTICIPANTS_KEY);
+		sessionStorage.removeItem(FILTER_FLAG_KEY);
+		sessionStorage.removeItem(FILTER_USER_KEY);
+		const participants = saved ? JSON.parse(saved) : previous ? [previous] : null;
+		return Array.isArray(participants) ? participants.filter((user) => typeof user === "string" && user) : null;
+	} catch (_e) {
+		return null;
+	}
 }
 
 export function isNavigableAbsencePeriod(row) {
@@ -139,7 +161,7 @@ export async function openUserAbsence(userEmail, dateStr) {
 			fields: ["name", "alfrom_date", "alto_date"],
 			filters: [
 				["lauser", "=", userEmail],
-				["status", "=", "Согласовано"],
+				["status", "in", ["Approved", "Согласовано"]],
 				["alfrom_date", "<=", dateStr],
 				["alto_date", ">=", dateStr],
 			],

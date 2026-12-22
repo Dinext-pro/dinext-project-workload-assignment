@@ -4,6 +4,8 @@
  * Table/charts: workload-reports v3.
  */
 
+import { consumeWorkloadReportParticipants } from "../common/table/navigation";
+
 const DOCTYPE = "Projects Workload Report";
 const FIELD = "projects_workload_report";
 const MOUNT_MAX_ATTEMPTS = 60;
@@ -16,18 +18,12 @@ const _dbg = (event, data) =>
 const _fieldSnap = (frm) =>
 	project_workload_assignment.workloadReports?.common?.wrFieldSnapshot?.(frm, FIELD);
 
-function _applySessionUserFilter(frm) {
-	const shouldFilter = sessionStorage.getItem("workload_report_should_filter");
-	if (shouldFilter !== "true") {
-		return;
-	}
-	const userEmail = sessionStorage.getItem("workload_report_filter_user");
-	sessionStorage.removeItem("workload_report_should_filter");
-	sessionStorage.removeItem("workload_report_filter_user");
-	if (!userEmail) {
-		return;
-	}
-	frm.set_value("user", userEmail);
+function _applySessionParticipantFilter(frm) {
+	const participants = consumeWorkloadReportParticipants();
+	if (!participants?.length) return;
+	frm._wrParticipants = participants;
+	frm._wrForm?.session.setParticipants(participants);
+	frm.set_value("user", participants.length === 1 ? participants[0] : "");
 	frm.set_value("project", "");
 	frm.set_value("project_portfolio", "");
 	frm.set_value("user_group", "");
@@ -218,7 +214,7 @@ function mount(frm, attempt = 0) {
 	frm.page?.set_primary_action?.(null);
 	frm.disable_save?.();
 
-	_applySessionUserFilter(frm);
+	_applySessionParticipantFilter(frm);
 
 	const field = frm.get_field(FIELD);
 	if (!field?.$wrapper?.length) {

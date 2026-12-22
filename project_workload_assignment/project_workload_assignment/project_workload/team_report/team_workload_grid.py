@@ -91,7 +91,11 @@ def run_get_projects_workload_data_v2(fd: TeamWorkloadFormDict | None) -> TeamWo
 		from project_workload_assignment.project_workload_assignment.project_workload.core.project_role_helpers import (
 			normalize_project_role_filters,
 		)
+		from project_workload_assignment.project_workload_assignment.project_workload.core.context_loaders import (
+			report_participants,
+		)
 
+		participants = report_participants(fd.get("participants"))
 		worker_wtype_filter = normalize_worker_wtype_filter(fd.get('worker_wtype'))
 		project_role_filters = normalize_project_role_filters(fd.get('project_role_filters'))
 		mode = fd.get('mode', 'full')
@@ -167,6 +171,7 @@ def run_get_projects_workload_data_v2(fd: TeamWorkloadFormDict | None) -> TeamWo
 		        project_portfolio=project_portfolio,
 		        user_group_parent=user_group,
 		        use_sql_user_group_join=use_join,
+		        restrict_users=participants,
 		        worker_wtype_filter=worker_wtype_filter,
 		        project_role_filters=project_role_filters or None,
 		    )
@@ -198,7 +203,7 @@ def run_get_projects_workload_data_v2(fd: TeamWorkloadFormDict | None) -> TeamWo
 		        project_portfolio=project_portfolio,
 		        user_group_parent=user_group,
 		        use_sql_user_group_join=bool(use_sql_ug),
-		        restrict_users=None,
+		        restrict_users=participants,
 		        worker_wtype_filter=worker_wtype_filter,
 		        project_role_filters=project_role_filters or None,
 		    )
@@ -493,11 +498,7 @@ def run_get_projects_workload_data_v2(fd: TeamWorkloadFormDict | None) -> TeamWo
 		            fetch_pwr_report_assignments,
 		        )
 
-		        restrict_users = None
-		        if user_totals_sql_paged and page_users:
-		            restrict_users = page_users
-		        elif mode == 'user_projects' and detail_user:
-		            restrict_users = [detail_user]
+		        restrict_users = page_users if user_totals_sql_paged and page_users else participants
 		        actual_assignments = fetch_pwr_report_assignments(
 		            str(display_start_win),
 		            we,

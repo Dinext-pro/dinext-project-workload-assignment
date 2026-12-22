@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from datetime import date
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe.utils import getdate
 
+from project_workload_assignment.approval_statuses import APPROVED_STATUSES
 from project_workload_assignment.project_workload_assignment.project_workload.core.types import (
 	AbsenceEntry,
 	HolidayEntry,
@@ -39,8 +40,24 @@ def get_permitted_worker_users(candidate_users: list[str]) -> set[str]:
 			"Worker",
 			filters={"wuser": ["in", candidate_users]},
 			pluck="wuser",
+			limit_page_length=0,
 		)
 	)
+
+
+def report_participants(value: str | list[str] | None) -> list[str] | None:
+	"""Resolve a selection before paging. None means the participant filter is clear."""
+	if value is None or value == "":
+		return None
+	try:
+		if isinstance(value, str):
+			value = frappe.parse_json(value)
+	except (TypeError, ValueError):
+		frappe.throw(frappe._("Invalid workload report participants"))
+	if not isinstance(value, list) or any(not isinstance(user, str) for user in value):
+		frappe.throw(frappe._("Invalid workload report participants"))
+	requested = sorted({user.strip() for user in value if user.strip()})
+	return sorted(get_permitted_worker_users(requested)) if requested else None
 
 
 def filter_assignments_by_permitted_workers(assignments: list[dict]) -> list[dict]:
@@ -484,7 +501,7 @@ def load_user_absences(
 		],
 		filters=[
 			["lauser", "in", users_list],
-			["status", "=", "Согласовано"],
+			["status", "in", APPROVED_STATUSES],
 			["alfrom_date", "is", "set"],
 			["alto_date", "is", "set"],
 			["alto_date", ">=", getdate(min_end_date)],

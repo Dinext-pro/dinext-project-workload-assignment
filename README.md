@@ -38,6 +38,7 @@ A key characteristic of the repository is that a substantial portion of its busi
 - Embeds the workload assignment interface in the `Task` and `Issue` forms.
 - Supports bulk assignment of project team members and synchronizes these assignments with `ToDo`.
 - Provides a separate `Projects Workload Report` screen with filters by participant, project and user group.
+- Shows a weekly workload forecast in **My Team** for managers with access to the report.
 - Calculates workload accounting for calendars, available hours, leave, template-based working hours and planned effort by role.
 
 ## Core entities
@@ -113,11 +114,11 @@ The exported `Server Script` fixtures contain `After Save` handlers for `Task` a
 
 ### 4. Workload report
 
-The report screen is built by the `Projects Workload Report_V3` client script from `project_workload_assignment/fixtures/client_script.json`.
+The Desk form loads the report from `project_workload_assignment/public/js/workload-reports/report-form/`.
 
 The report:
 
-- renders as a custom table based on `StickyDataTable`;
+- uses `DinextTable` for the workload grid;
 - supports `daily`, `weekly`, `monthly` views;
 - supports `quarter`, `half_year`, `year` ranges;
 - lets you filter data by user, project and user group;
@@ -125,7 +126,7 @@ The report:
 - displays person-hours, workload percentage and the visual state of each cell;
 - can open project workload or a leave application on double-click.
 
-Server-side aggregation is performed by the `get_projects_workload_data` API from `project_workload_assignment/fixtures/server_script.json`.
+The form calls `pwr_run_team_workload_grid_canonical` and `pwr_run_team_workload_charts` in `project_workload_assignment/api.py`.
 
 The calculation accounts for:
 
@@ -135,6 +136,14 @@ The calculation accounts for:
 - user working hours and date-specific overrides;
 - planned effort from `Project Work Efforts` / `Project Work Efforts Amount`;
 - project team membership and participant roles.
+
+### 5. Team workload forecast
+
+Open **My Team** to compare assigned hours with available working hours over four weeks starting this Monday. Employees with the largest weekly overload appear first. Select **Free hours** to see the difference. A negative value shows the number of hours over capacity. Select an employee's name to open `Projects Workload Report` filtered by that employee.
+
+The widget includes visible assignments for active direct and indirect reports. The viewer needs access to the report form and the corresponding `Employee`, `Worker`, `Project Workload Assignment`, `Task` and `Project` records. The calculation uses the report's calendars, absences and working-hour overrides. Forecast utilization includes only eligible worker dates and projects marked for utilization. An unavailable plan is shown separately from zero hours. Approved timesheet actuals belong to the timesheet widgets.
+
+In the Dinext Dashboard editor, each copy can show 1–13 weeks and 1–50 employees per page. Choose the initial view, filter for overload, and control forecast utilization and report links independently. The provider adds `team-workload` to the default layout when `dinext_common` supports cabinet insights. Shared and personal overrides still apply.
 
 ## Architecture
 
@@ -148,8 +157,10 @@ flowchart LR
   PwaApi --> PwaDoc[Project Workload Assignment]
   TaskIssue --> DateSync[Server Script After Save]
   DateSync --> PwaDoc
-  ReportForm[Projects Workload Report] --> ReportClient[Report Client Script]
-  ReportClient --> ReportApi[get_projects_workload_data]
+  ReportForm[Projects Workload Report] --> ReportClient[Report form]
+  ReportClient --> ReportApi[Workload calculation engine]
+  Dashboard[My Team] --> Forecast[Authorized assignments]
+  Forecast --> ReportApi
   ReportApi --> PwaDoc
   ReportApi --> ExternalData[Calendars, leave, Project Work Efforts]
 ```
@@ -193,7 +204,7 @@ Requirements confirmed by the repository and code:
 
 The code also expects external dependencies in the main ERP environment:
 
-- the frontend asset `/assets/dinext_common/js/sticky-datatable.js`;
+- the `dinext-table.bundle.js` asset from `dinext_common`;
 - the `calculate_timesheet_limits` server method;
 - the utility method `dinord_erpnext_customization.dinord_erpnext_customization.utils.user.get_users_with_role`.
 
@@ -246,7 +257,7 @@ When investigating the application's behavior, start in this order:
 5. `project_workload_assignment/fixtures/client_script.json`
 6. `project_workload_assignment/project_workload_assignment/doctype/*/*.json`
 
-The Python controllers and tests are currently mostly scaffolding, so the main behavior is in the files listed above.
+The `dinext_dashboard_providers` hook points to `project_workload_assignment/dashboard.py`. The widget loads its own script and stylesheet on demand.
 
 ## Development
 
@@ -276,19 +287,23 @@ pre-commit run --all-files
 
 ### Tests
 
-The repository contains Frappe test stubs for both DocTypes. The basic command to run them is:
+Run server tests from the bench directory.
 
 ```bash
 bench --site <site_name> run-tests --app project_workload_assignment
 ```
 
-At present, the test classes exist but contain only scaffolding, without actual scenarios.
+With the local development server running and cabinet insights installed, verify the team forecast with a disposable project and manager account.
+
+```bash
+bench --site localhost run-ui-tests project_workload_assignment --headless --config-file cypress.bench.config.js --spec cypress/integration/team_workload.js
+```
 
 ## Configuration and limitations
 
 - No separate environment variables were found in the repository.
 - A significant portion of the logic is stored in fixtures, so changes made through the Frappe UI may not reach git without a subsequent export.
-- `Projects Workload Report` depends on client-side rendering and the external `StickyDataTable` component.
+- `Projects Workload Report` uses client-side rendering and the `DinextTable` component.
 - The application is licensed under GNU GPL v3; the full text is in `license.txt`.
 - The `pre_model_sync` and `post_model_sync` sections in `patches.txt` are currently empty.
 
@@ -303,6 +318,7 @@ project_workload_assignment/
 ├── license.txt
 └── project_workload_assignment/
     ├── __init__.py
+    ├── dashboard.py
     ├── hooks.py
     ├── modules.txt
     ├── patches.txt
@@ -311,9 +327,11 @@ project_workload_assignment/
     │   └── server_script.json
     ├── public/
     │   ├── css/
-    │   │   └── assignment_styles.css
+    │   │   ├── assignment_styles.css
+    │   │   └── team-workload.css
     │   └── js/
     │       ├── assignment/
+    │       ├── dinext-team-workload.bundle.js
     │       ├── work_efforts/
     │       └── workload-reports/
     └── project_workload_assignment/
@@ -348,7 +366,7 @@ Directory purposes in brief:
 - To change server-side saving, calculation or synchronization:
   - `project_workload_assignment/fixtures/server_script.json`
 - To change the report interface:
-  - `project_workload_assignment/fixtures/client_script.json`
+  - `project_workload_assignment/public/js/workload-reports/`
 - To change document fields, permissions or structure:
   - `project_workload_assignment/project_workload_assignment/doctype/.../*.json`
 
