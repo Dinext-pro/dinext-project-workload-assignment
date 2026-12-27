@@ -28,12 +28,10 @@ KIND = "team_workload"
 
 
 def provide():
-	try:
-		from dinext_common.portal.cabinets import registry
-	except ModuleNotFoundError as error:
-		if error.name not in {"dinext_common.portal", "dinext_common.portal.cabinets"}:
-			raise
+	if "dinext_portal" not in frappe.get_installed_apps():
 		return {}
+	from dinext_portal.integrations import registry
+
 	if getattr(registry, "INSIGHTS_VERSION", 0) < 1:
 		return {}
 	title = _("Team workload forecast")
@@ -81,7 +79,7 @@ def _card_route(doctype, target):
 
 
 def _services():
-	from dinext_common.portal.cabinets import data, widgets
+	from dinext_portal.integrations import data, widgets
 
 	return data, widgets
 

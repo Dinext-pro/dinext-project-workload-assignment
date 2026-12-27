@@ -28,13 +28,11 @@ class TestTeamWorkload(TestCase):
 		self.enterContext(patch.object(dashboard, "_services", return_value=(self.data, self.widgets)))
 
 	def test_provider_preserves_overrides_and_waits_for_the_shared_renderer(self):
-		try:
-			from dinext_common.portal.cabinets import registry
-		except ModuleNotFoundError as error:
-			if error.name not in {"dinext_common.portal", "dinext_common.portal.cabinets"}:
-				raise
+		with patch.object(frappe, "get_installed_apps", return_value=["dinext_common"]):
 			self.assertEqual(dashboard.provide(), {})
+		if "dinext_portal" not in frappe.get_installed_apps():
 			return
+		from dinext_portal.integrations import registry
 		from dinext_common.dinext_dashboard.registry import Registry
 
 		with patch.object(registry, "INSIGHTS_VERSION", 0, create=True):

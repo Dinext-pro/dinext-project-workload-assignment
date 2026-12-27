@@ -143,7 +143,7 @@ Open **My Team** to compare assigned hours with available working hours over fou
 
 The widget includes visible assignments for active direct and indirect reports. The viewer needs access to the report form and the corresponding `Employee`, `Worker`, `Project Workload Assignment`, `Task` and `Project` records. The calculation uses the report's calendars, absences and working-hour overrides. Forecast utilization includes only eligible worker dates and projects marked for utilization. An unavailable plan is shown separately from zero hours. Approved timesheet actuals belong to the timesheet widgets.
 
-In the Dinext Dashboard editor, each copy can show 1–13 weeks and 1–50 employees per page. Choose the initial view, filter for overload, and control forecast utilization and report links independently. The provider adds `team-workload` to the default layout when `dinext_common` supports cabinet insights. Shared and personal overrides still apply.
+In the Dinext Dashboard editor, each copy can show 1–13 weeks and 1–50 employees per page. Choose the initial view, filter for overload, and control forecast utilization and report links independently. The provider adds `team-workload` to the default layout when [Dinext Portal](https://github.com/Dinext-pro/dinext-portal) is installed. The report also works without Portal. Shared and personal overrides still apply.
 
 ## Architecture
 
